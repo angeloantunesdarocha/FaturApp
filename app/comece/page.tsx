@@ -30,6 +30,19 @@ export default function StartPage() {
         </div>
       </section>
 
+      <section className="mx-auto grid max-w-5xl items-center gap-8 px-5 py-12 md:grid-cols-2">
+        <div className="space-y-5">
+          <p className="font-bold text-emerald-300">DEMONSTRAÇÃO INTERATIVA</p>
+          <h2 className="text-3xl font-extrabold">Quanto vale cada hora na rua?</h2>
+          <p>Motorista? Compare um turno na Uber com outro na 99. Entregador? Inclua o deslocamento até o restaurante e confira se a entrega atinge sua meta.</p>
+          <p>Em Análise, escolha o período e abra Imprimir / PDF para conferir o relatório. Use somente valores fictícios nesta demonstração local.</p>
+          <a href="/teste/index.html" className="inline-block rounded-xl bg-emerald-300 px-5 py-3 font-bold text-slate-900">Experimentar em tela cheia →</a>
+        </div>
+        <div className="mx-auto w-full max-w-[384px] overflow-hidden rounded-[40px] border-[9px] border-slate-700 bg-slate-100 shadow-xl">
+          <iframe title="Demonstração do painel FaturApp" loading="lazy" src="/teste/index.html" className="block h-[660px] w-full border-0" />
+        </div>
+      </section>
+      <Link href="/cadastro" className="fixed bottom-4 right-4 z-40 rounded-full bg-emerald-300 px-5 py-3 font-bold text-slate-900 shadow-lg sm:hidden">Criar conta grátis</Link>
       <DriverScenarios />
       <section className="bg-white px-4 py-14 text-[#123B63] sm:px-8 lg:px-16" aria-labelledby="example-title">
         <div className="mx-auto grid max-w-6xl items-center gap-8 md:grid-cols-2">
@@ -76,7 +89,7 @@ export default function StartPage() {
           >
             Descobrir meu lucro real <span className="ml-2 text-lg">→</span>
           </Link>
-          <p className="mt-5 text-sm text-emerald-100">Teste por 7 dias. Reembolso? Não precisa: é grátis e sem pedir cartão.</p>
+          <p className="mt-5 text-sm text-emerald-100">Comece grátis, sem precisar de cartão.</p>
           <div className="mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-slate-200">
             <span>✓ Sem pedir cartão</span>
             <span>✓ Dados do seu trabalho organizados</span>
