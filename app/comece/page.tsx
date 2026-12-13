@@ -34,7 +34,7 @@ export default function StartPage() {
         <div className="space-y-5">
           <p className="font-bold text-emerald-300">DEMONSTRAÇÃO INTERATIVA</p>
           <h2 className="text-3xl font-extrabold">Quanto vale cada hora na rua?</h2>
-          <p>Motorista? Compare um turno na Uber com outro na 99. Entregador? Inclua o deslocamento até o restaurante e confira se a entrega atinge sua meta.</p>
+          <p>Motorista? Compare um turno no MobJan com outro na 99. Entregador? Inclua o deslocamento até o restaurante e confira se a entrega atinge sua meta.</p>
           <p>Em Análise, escolha o período e abra Imprimir / PDF para conferir o relatório. Use somente valores fictícios nesta demonstração local.</p>
           <a href="/teste/index.html" className="inline-block rounded-xl bg-emerald-300 px-5 py-3 font-bold text-slate-900">Experimentar em tela cheia →</a>
         </div>
@@ -100,3 +100,4 @@ export default function StartPage() {
     </main>
   );
 }
+
