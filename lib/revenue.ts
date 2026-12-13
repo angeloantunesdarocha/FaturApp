@@ -1,6 +1,6 @@
-export const REVENUE_APPS = ["Uber", "99", "inDrive", "Outro"] as const;
+export const REVENUE_APPS = ["MobJan", "Carona38", "100% Eletric", "Corujão", "Rota38", "Viir", "99", "iFood", "Outro"] as const;
 
-export type RevenueAppName = (typeof REVENUE_APPS)[number];
+export type RevenueAppName = (typeof REVENUE_APPS)[number] | "Uber" | "inDrive";
 
 export type RevenueItem = {
   id: string;

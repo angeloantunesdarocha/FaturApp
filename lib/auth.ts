@@ -30,6 +30,7 @@ export async function requireUser(): Promise<AppUser> {
 }
 
 export async function setSessionCookie(token: string) {
+  (await cookies()).delete("fatur_device");
   (await cookies()).set(COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
@@ -40,6 +41,7 @@ export async function setSessionCookie(token: string) {
 }
 
 export async function clearSessionCookie() {
+  (await cookies()).delete("fatur_device");
   (await cookies()).set(COOKIE_NAME, "", {
     httpOnly: true,
     sameSite: "lax",

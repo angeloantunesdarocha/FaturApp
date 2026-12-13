@@ -40,7 +40,7 @@ export default function Header({ isAuthenticated, isAdmin = false }: { isAuthent
       )}
     </nav>}
     {isAuthenticated && !isPublicContent && <nav aria-label="Navegação principal" className="flex w-full shrink-0 items-center justify-end gap-2 sm:w-auto sm:gap-3">
-      <Link href="/" aria-current={!isReports && !isSupport ? "page" : undefined} className={baseNav + " " + (!isReports && !isSupport ? activeNav : inactiveNav)}>Lançar dia</Link>
+      <Link href="/" aria-current={!isReports && !isSupport ? "page" : undefined} className={baseNav + " " + (!isReports && !isSupport ? activeNav : inactiveNav)}>Painel</Link>
       <Link href="/relatorios" aria-current={isReports ? "page" : undefined} className={baseNav + " " + (isReports ? activeNav : inactiveNav)}>Relatórios</Link>
       <Link href="/apoie" aria-current={isSupport ? "page" : undefined} className={baseNav + " " + (isSupport ? activeNav : inactiveNav)}>Apoiar</Link>
       {isAdmin && <Link href="/admin" aria-current={isAdminPage ? "page" : undefined} className={baseNav + " " + (isAdminPage ? activeNav : inactiveNav)}>Admin</Link>}
