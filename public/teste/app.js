@@ -763,5 +763,81 @@
     else statusLine();
   });
   render();
-  if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("./sw.js").catch(() => notify("N\xE3o foi poss\xEDvel ativar o modo offline."));
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    let reload = function() {
+      if (reloading) return;
+      reloading = true;
+      location.reload();
+    }, busy = function() {
+      return page === 2 || closing || edited || document.querySelector("dialog[open]");
+    }, offer = function(apply) {
+      if (!busy() && !postponed) {
+        apply();
+        return;
+      }
+      notice.hidden = false;
+      notice.style.display = "flex";
+      notice.innerHTML = '<strong>Atualiza\xE7\xE3o dispon\xEDvel</strong><p>Salve o que estiver preenchendo antes de atualizar.</p><button>Depois</button><button class="primary">Atualizar agora</button>';
+      notice.querySelector("button").onclick = () => {
+        postponed = true;
+        notice.style.display = "none";
+        notice.hidden = true;
+      };
+      notice.querySelector(".primary").onclick = () => {
+        accepted = true;
+        edited = false;
+        postponed = false;
+        apply();
+      };
+    };
+    const sw = navigator.serviceWorker;
+    let accepted = false, controlled = !!sw.controller, reloading = false, edited = false, postponed = false;
+    const notice = document.createElement("aside");
+    notice.className = "card row";
+    notice.setAttribute("role", "status");
+    notice.style.cssText = "position:sticky;top:0;z-index:5;max-width:990px;margin:auto";
+    notice.hidden = true;
+    notice.style.display = "none";
+    document.body.prepend(notice);
+    view.addEventListener("input", () => {
+      edited = true;
+    });
+    view.addEventListener("submit", () => {
+      if (page === 0 || page === 1) edited = false;
+    });
+    sw.addEventListener("controllerchange", () => {
+      if (controlled) {
+        if (accepted) reload();
+        else offer(reload);
+      }
+      controlled = true;
+    });
+    sw.register("./sw.js", { updateViaCache: "none" }).then((reg) => {
+      function ready() {
+        if (reg.waiting && sw.controller) offer(() => reg.waiting ? reg.waiting.postMessage("activate") : reload());
+      }
+      function observe() {
+        const worker = reg.installing;
+        if (worker) worker.addEventListener("statechange", () => {
+          if (worker.state === "installed") ready();
+        });
+      }
+      reg.addEventListener("updatefound", observe);
+      observe();
+      ready();
+      function check() {
+        if (navigator.onLine && !document.hidden) {
+          if (reg.waiting) ready();
+          else reg.update().catch(() => {
+          });
+        }
+      }
+      document.addEventListener("visibilitychange", check);
+      window.addEventListener("online", check);
+      window.addEventListener("pageshow", (e) => {
+        if (e.persisted) check();
+      });
+      setInterval(check, 15 * 60 * 1e3);
+    }).catch(() => notify("N\xE3o foi poss\xEDvel ativar o modo offline."));
+  }
 })();
