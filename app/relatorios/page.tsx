@@ -11,6 +11,7 @@ export default async function ReportsPage() {
 
   return (
     <div className="space-y-5">
+      <a href="/painel/index.html#analise" className="block rounded-xl bg-emerald-800 p-4 text-white">Estes relatórios mostram o histórico clássico. Ver análise completa com as novas corridas →</a>
       <ReportsDashboardPremium
         entries={entries}
         initialFrom={today}
