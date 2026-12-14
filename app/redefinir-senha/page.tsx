@@ -65,7 +65,7 @@ export default function ResetPasswordPage() {
     const result = await finishPasswordRecovery(sessionToken);
     if (!result.success) { setStatus(result.error || "Entre novamente com a nova senha."); return; }
     await supabase.auth.signOut({ scope: "others" });
-    window.location.href = "/?recovered=1";
+    window.location.href = "challenge" in result && result.challenge ? "/verificar" : "/?recovered=1";
   }
 
   return (

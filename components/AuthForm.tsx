@@ -116,6 +116,7 @@ export default function AuthForm({ mode, oauthError }: Props) {
         fbq?.("track", "CompleteRegistration");
       }
 
+      if ("challenge" in result && result.challenge) { window.location.assign("/verificar"); return; }
       router.push("/");
       router.refresh();
     } catch {

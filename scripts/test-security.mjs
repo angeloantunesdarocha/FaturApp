@@ -87,5 +87,57 @@ try {
  for(const path of ['//evil.test','/\\evil.test','https://evil.test','/\tevil.test'])ok(safeAuthPath(path,origin)==='/','external/control redirect blocked');
  ok(safeAuthPath('/redefinir-senha',origin)==='/redefinir-senha','recovery redirect preserved');
  ok(trustedAppOrigin('https://evil.test/auth/callback')===origin,'unknown callback host not trusted');
+ await db.exec('create role service_role');
+ for (const file of ['20261213230000_painel_corridas','20261214120000_editar_corrida_aberta','20261215010000_access_controls']) {
+   await db.exec(readFileSync(new URL('../supabase/migrations/'+file+'.sql',import.meta.url),'utf8'));
+ }
+ const scalar=async(sql,params=[])=>Object.values((await db.query(sql,params)).rows[0]??{})[0];
+ const anon=(sql,params)=>asRole('anon',()=>scalar(sql,params));
+ const passwordLogin=(name,pw)=>anon('select session_token from app_login($1,$2)',[name,pw]);
+ const regularToken=await passwordLogin('Regular','Changed1!password');
+ ok(!!regularToken,'normal login');
+ const sync=(token,id,data)=>anon('select fatur_sync_painel($1,$2,$3)',[token,id,JSON.stringify(data)]);
+ await sync(regularToken,regular,{goals:{value:25}});
+ await rejected(()=>sync(regularToken,owner,{goals:{value:10}}),'owner isolation');
+ ok(!(await sync(ownerToken,owner,{})).goals,'other account cannot see goals');
+ ok((await sync(regularToken,regular,{})).goals.value===25,'own goals preserved');
+ await rejected(()=>anon('select * from private.fatur_events'),'events restricted');
+ await rejected(()=>anon('select private.fatur_setup()'),'enrollment restricted');
+ ok(await scalar("select private.fatur_code(convert_to('12345678901234567890','UTF8'),1)")==='287082','RFC 6238 59 seconds');
+ const seed=await scalar('select private.fatur_setup()');
+ ok(/^[A-Z2-7]{32}$/.test(seed),'base32 enrollment');
+ const code=()=>scalar("select private.fatur_code(seed,floor(extract(epoch from clock_timestamp())/30)::bigint) from private.fatur_factor");
+ ok(!(await scalar("select private.fatur_activate('')")),'empty rejected');
+ ok(await scalar('select private.fatur_activate($1)',[await code()]),'activation');
+ await rejected(()=>scalar('select private.fatur_setup()'),'cannot overwrite');
+ await rejected(()=>scalar('select private.app_require_admin($1)',[ownerToken]),'previous admin session invalidated');
+ const pending=await passwordLogin('Angelo Antunes','Safe1!password');
+ ok(!!pending,'password accepted for challenge');
+ await rejected(()=>scalar('select private.app_require_admin($1)',[pending]),'pending not admin');
+ const verifyFactor=(token,c)=>anon('select fatur_verify($1,$2)',[token,c]);
+ ok(!await verifyFactor(pending,''),'invalid factor');
+ await db.exec("update private.fatur_factor set last_step=-1");
+ const once=await code();
+ const full=await verifyFactor(pending,once);
+ ok(!!full && full!==pending,'rotated');
+ ok(await scalar('select private.app_require_admin($1)',[full])===owner,'verified');
+ const googlePending=(await google(ownerAuth,'angeloantunesdarocha@gmail.com')).rows[0].session_token;
+ await rejected(()=>scalar('select private.app_require_admin($1)',[googlePending]),'Google pending');
+ ok(!await verifyFactor(googlePending,once),'no reuse');
+ for(let i=0;i<5;i++)await verifyFactor(googlePending,'');
+ ok(!!await scalar("select hits from private.fatur_events where event='otp_limited'"),'OTP limit');
+ await db.exec("delete from private.fatur_limits;update private.fatur_factor set last_step=-1");
+ await db.query("update app_sessions set created_at=now()-interval '6 minutes' where token=$1",[googlePending]);
+ ok(!await verifyFactor(googlePending,await code()),'expired challenge');
+ for(let i=0;i<8;i++)await passwordLogin(' Regular ','invalid');
+ ok(!await passwordLogin('regular','Changed1!password'),'normalized account limit');
+ ok(!!await scalar("select hits from private.fatur_events where event='password_limited'"),'monitored');
+ await db.exec("update private.fatur_limits set started=now()-interval '16 minutes'");
+ ok(!!await passwordLogin('Regular','Changed1!password'),'timeout recovery');
+ ok((await sync(regularToken,regular,{})).goals.value===25,'ordinary session preserved');
+ await rejected(()=>anon('select fatur_security_summary($1)',[regularToken]),'admin statistics private');
+ ok((await anon('select fatur_security_summary($1)',[full])).limited>=2,'aggregate counters');
+ ok(await anon('select fatur_pending($1)',[googlePending])===false,'expired status');
+ ok(await anon('select fatur_pending($1)',[await passwordLogin('Angelo Antunes','Safe1!password')])===true,'pending status');
  console.log(`Security: ${checks} checks passed; synthetic local PostgreSQL only.`);
-} catch(error) { console.error({message:error.message,code:error.code,where:error.where,detail:error.detail}); process.exitCode=1; } finally {await db.close();}
+} catch(error) { console.error({checks,message:error.message,code:error.code,where:error.where,detail:error.detail}); process.exitCode=1; } finally {await db.close();}
