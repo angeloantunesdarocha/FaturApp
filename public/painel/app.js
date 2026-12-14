@@ -375,7 +375,7 @@
     };
   }
 
-  // prod.js
+  // linked.js
   var currentDevice = () => document.cookie.split("; ").find((x) => x.startsWith("fatur_device="))?.slice(13);
   async function request(input) {
     const res = await fetch("/api/painel", { method: "POST", headers: { "Content-Type": "application/json", "X-FaturApp": "painel" }, body: JSON.stringify(input), cache: "no-store", signal: AbortSignal.timeout(15e3) });
@@ -396,7 +396,7 @@
     }
     const owner = initial?.owner || currentDevice();
     if (!owner || !/^[a-f0-9-]{36}$/i.test(owner)) {
-      document.querySelector("main").innerHTML = '<p>Conecte-se \xE0 internet para abrir a conta.</p><a href="/painel/index.html">Tentar novamente</a><a href="/classico">Abrir vers\xE3o cl\xE1ssica</a>';
+      document.querySelector("main").innerHTML = '<p>Conecte-se \xE0 internet para abrir a conta.</p><a href="/painel/index.html">Tentar novamente</a>';
       return;
     }
     start(owner, initial);
@@ -429,7 +429,7 @@
       clearTimeout(pendingSync);
       pendingSync = setTimeout(() => sync(), 240);
     }
-    async function sync(history = false) {
+    async function sync(history2 = false) {
       if (syncing || !navigator.onLine) return;
       if (currentDevice() !== owner) {
         state = "Sess\xE3o alterada \xB7 reabra o painel";
@@ -443,7 +443,7 @@
           const k = full.slice((key + "out.").length);
           items[k] = JSON.parse(localStorage.getItem(full));
         }
-        const result = await request({ owner, items, history });
+        const result = await request({ owner, items, history: history2 });
         apply(result, items);
         const more = Object.keys(localStorage).some((k) => k.startsWith(key + "out."));
         state = more ? "Sincroniza\xE7\xE3o pendente" : "Sincronizado";
@@ -456,7 +456,7 @@
         statusLine();
       }
     }
-    const $ = (q) => document.querySelector(q), view = $("main"), key = "fatur.account." + owner + ".", apps = ["Sem aplicativo", "MobJan", "Carona38", "100% Eletric", "Coruj\xE3o", "Rota38", "Viir", "99", "iFood", "Outro", "Hist\xF3rico cl\xE1ssico"];
+    const $ = (q) => document.querySelector(q), view = $("main"), key = "fatur.account." + owner + ".", apps = ["Sem aplicativo", "MobJan", "Carona38", "100% Eletric", "Coruj\xE3o", "Rota38", "Viir", "99", "iFood", "Outro", "Hist\xF3rico anterior"];
     const money = (v) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }), pad = (v) => String(v).padStart(2, "0");
     const today = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" }).format(/* @__PURE__ */ new Date());
     const shift = (date, n) => new Date(Date.parse(date + "T12:00Z") + n * 864e5).toISOString().slice(0, 10);
@@ -510,7 +510,11 @@
       } else $("dialog").showModal();
     };
     const labels = ["In\xEDcio", "An\xE1lise", "Lan\xE7ar", "Corrida", "Ve\xEDculo"];
-    let page = location.hash === "#analise" ? 1 : 0, selected = today(), month = today().slice(0, 7), step = 0;
+    const routes = ["inicio", "analise", "lancar", "corrida", "veiculo"];
+    function fromHash() {
+      return location.hash === "#conta" ? 4 : Math.max(0, routes.indexOf(location.hash.slice(1)));
+    }
+    let page = fromHash(), selected = today(), month = today().slice(0, 7), step = 0;
     const btn = (label, action, cls = "") => '<button type="button" class="' + cls + '" data-a="' + action + '">' + label + "</button>";
     const pair = (label, value) => '<div class="row line"><p>' + label + "</p><b>" + value + "</b></div>";
     const field = (label, k, v, min = 0, max = 999999, increment = "0.01") => "<label>" + label + '<input name="' + k + '" type="number" inputmode="decimal" required min="' + min + '" max="' + max + '" step="' + increment + '" value="' + (Number.isFinite(v) ? v : "") + '"></label>';
@@ -610,7 +614,7 @@
       return '<div class="line"><div class="row"><b>' + apps[r.app] + "</b><small>" + dateBR(r.date) + " \xB7 " + money(t.gross) + '</small></div><div class="row"><span>Gasto ' + money(t.cost) + '</span><strong class="' + tone(t.profit) + '">Lucro ' + money(t.profit) + "</strong></div><small>" + (r.hours ? money(t.profit / r.hours) + "/h" : "Dura\xE7\xE3o n\xE3o informada") + (r.batch ? read("closed." + r.batch, null) ? " \xB7 Encerrado" : " \xB7 Aberto" : "") + "</small></div>";
     }
     function ledger(rows) {
-      return '<section class="card"><h2>Registros \xB7 ' + rows.length + "</h2><p>Gasto inclui taxas e despesas informadas. Cada registro cl\xE1ssico representa um dia inteiro. N\xE3o repita a mesma corrida nas duas vers\xF5es. Sem a dura\xE7\xE3o completa, o lucro por hora aparece como \u2014.</p>" + rows.slice().sort((a, b) => b.date.localeCompare(a.date) || (b.at || 0) - (a.at || 0)).map(trip).join("") + "</section>";
+      return '<section class="card"><h2>Registros \xB7 ' + rows.length + "</h2><p>Gasto inclui taxas e despesas informadas. Cada registro anterior representa um dia inteiro.  Sem a dura\xE7\xE3o completa, o lucro por hora aparece como \u2014.</p>" + rows.slice().sort((a, b) => b.date.localeCompare(a.date) || (b.at || 0) - (a.at || 0)).map(trip).join("") + "</section>";
     }
     let closing = "";
     function shifts(rows) {
@@ -685,10 +689,11 @@
     function vehicle(rows) {
       const v = read("car", { odo: read("last", 0), oil: 0, tires: 0 }), g = read("goals", { daily: 220, monthly: 4500 });
       const due = (l, n) => pair(l, !n ? "Defina a km" : n > v.odo ? "Em " + (n - v.odo).toFixed(1) + " km" : n === v.odo ? "Hoje" : "Revis\xE3o atrasada");
-      return '<h1>Ve\xEDculo e metas</h1><div class="grid"><form id="vehicle" class="card stack"><h2>Manuten\xE7\xE3o</h2>' + field("Hod\xF4metro atual (km)", "odo", v.odo, 0, 9999999) + field("Pr\xF3xima troca de \xF3leo (km)", "oil", v.oil, 0, 9999999) + field("Pr\xF3xima revis\xE3o de pneus (km)", "tires", v.tires, 0, 9999999) + '<button class="primary">Salvar manuten\xE7\xE3o</button><div>' + due("\xD3leo", v.oil) + due("Pneus", v.tires) + pair("Gasto no m\xEAs", money(inc(rows.filter((r) => r.date.startsWith(today().slice(0, 7))), "service"))) + '</div></form><div class="stack"><form id="goals" class="card stack"><h2>Metas de lucro</h2>' + field("Por dia (R$)", "daily", g.daily, 0.01) + field("Por m\xEAs (R$)", "monthly", g.monthly, 0.01) + '<button class="primary">Salvar metas</button></form><section class="card stack"><h2>Minha conta</h2><a href="/classico">Formul\xE1rio cl\xE1ssico e conta \u2192</a><a href="/relatorios">Relat\xF3rios cl\xE1ssicos \u2192</a><a href="/apoie">Apoiar o FaturApp \u2192</a></section></div></div>';
+      return '<h1>Ve\xEDculo e metas</h1><div class="grid"><form id="vehicle" class="card stack"><h2>Manuten\xE7\xE3o</h2>' + field("Hod\xF4metro atual (km)", "odo", v.odo, 0, 9999999) + field("Pr\xF3xima troca de \xF3leo (km)", "oil", v.oil, 0, 9999999) + field("Pr\xF3xima revis\xE3o de pneus (km)", "tires", v.tires, 0, 9999999) + '<button class="primary">Salvar manuten\xE7\xE3o</button><div>' + due("\xD3leo", v.oil) + due("Pneus", v.tires) + pair("Gasto no m\xEAs", money(inc(rows.filter((r) => r.date.startsWith(today().slice(0, 7))), "service"))) + '</div></form><div class="stack"><form id="goals" class="card stack"><h2>Metas de lucro</h2>' + field("Por dia (R$)", "daily", g.daily, 0.01) + field("Por m\xEAs (R$)", "monthly", g.monthly, 0.01) + '<button class="primary">Salvar metas</button></form><section id="conta" class="card stack"><h2>Minha conta</h2>' + btn("Lan\xE7ar corrida", "p2") + btn("An\xE1lise e relat\xF3rios", "p1") + '<a class="btn" href="/apoie">Apoiar o FaturApp \u2192</a>' + (initial?.admin ? '<a class="btn" href="/admin">Administra\xE7\xE3o \u2192</a>' : "") + btn("Sair da conta", "logout", "bad") + "</section></div></div>";
     }
     function render() {
       const rows = records(), days = data(rows), day = totals(days.filter((d) => d.date === today())), m = totals(days.filter((d) => d.date.startsWith(today().slice(0, 7))));
+      if (location.hash && location.hash !== "#conta" && routes[page] !== location.hash.slice(1)) history.replaceState(null, "", "#" + routes[page]);
       $("nav").innerHTML = labels.map((l, i) => btn(icon(i) + l, "p" + i, i === 2 ? "add" : "")).join("");
       $("nav").children[page].setAttribute("aria-current", "page");
       view.innerHTML = [() => '<div class="row"><h1>Seu dia na pista</h1><p>' + short(today()) + " \xB7 Bras\xEDlia</p></div>" + shifts(rows) + '<div class="grid">' + hero(day, "Lucro l\xEDquido de hoje") + goals(day.profit, m.profit) + graph(days) + '<section class="card">' + insights(days, 7) + '</section></div><div class="row card"><div><p>Lucro do m\xEAs</p><h2>' + money(m.profit) + "</h2></div>" + btn("Nova corrida +", "p2", "primary") + "</div>", () => report(rows, days), wizard, ride, () => vehicle(rows)][page]() + '<p class="foot" id="connection"></p>';
@@ -769,6 +774,25 @@
       const a = e.target.closest("[data-a]")?.dataset.a;
       if (!a) return;
       let top = false;
+      if (a === "logout") {
+        if (!navigator.onLine || Object.keys(localStorage).some((k) => k.startsWith(key + "out."))) {
+          notify("Conecte-se e aguarde a sincroniza\xE7\xE3o antes de sair.");
+          sync();
+          return;
+        }
+        if (confirm("Sair da sua conta do FaturApp?")) {
+          const form = document.createElement("form");
+          form.method = "post";
+          form.action = "/api/painel/sair";
+          document.body.append(form);
+          form.submit();
+        }
+        return;
+      }
+      if (a === "conta") {
+        page = 4;
+        closing = "";
+      }
       if (/^p[0-4]$/.test(a)) {
         page = +a[1];
         top = true;
@@ -818,6 +842,8 @@
         return;
       }
       render();
+      if (a === "conta" || /^p[0-4]$/.test(a)) history.replaceState(null, "", "#" + (a === "conta" ? "conta" : routes[page]));
+      if (a === "conta") $("#conta").scrollIntoView({ block: "center" });
       if (top) scrollTo(0, 0);
       if (a === "goals") $("#goals").scrollIntoView();
     });
@@ -833,6 +859,15 @@
       else statusLine();
     });
     render();
+    function followHash() {
+      page = fromHash();
+      closing = "";
+      render();
+      if (location.hash === "#conta") $("#conta").scrollIntoView({ block: "center" });
+      else scrollTo(0, 0);
+    }
+    window.addEventListener("hashchange", followHash);
+    if (location.hash === "#conta") followHash();
     if ("serviceWorker" in navigator && location.protocol !== "file:") {
       let reload = function() {
         if (reloading) return;
@@ -931,6 +966,6 @@
     if (!initial || Object.keys(localStorage).some((k) => k.startsWith(key + "out."))) sync();
   }
   boot().catch(() => {
-    document.querySelector("main").innerHTML = '<p>N\xE3o foi poss\xEDvel carregar o painel.</p><a href="/classico">Abrir vers\xE3o cl\xE1ssica</a>';
+    document.querySelector("main").innerHTML = '<p>N\xE3o foi poss\xEDvel carregar o painel.</p><a href="/painel/index.html">Tentar novamente</a>';
   });
 })();
