@@ -32,11 +32,25 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const origin = trustedAppOrigin(request.url);
   if (request.headers.get("origin") !== origin ||
-      request.headers.get("content-type") !== "application/x-www-form-urlencoded" ||
-      Number(request.headers.get("content-length") || Infinity) > 128) return new Response(null,{status:403});
+      request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/x-www-form-urlencoded" ||
+      Number(request.headers.get("content-length")) > 128) return new Response(null,{status:403});
   const token = (await cookies()).get("faturapp_session")?.value;
   if (!token || !await allowBurst("otp")) return form(true);
-  const code = (await request.formData()).get("code");
+  const reader = request.body?.getReader();
+  if (!reader) return form(true);
+  const bytes = new Uint8Array(128);
+  let length = 0;
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    if (length + value.length > bytes.length) {
+      await reader.cancel();
+      return new Response(null, { status: 413 });
+    }
+    bytes.set(value, length);
+    length += value.length;
+  }
+  const code = new URLSearchParams(new TextDecoder().decode(bytes.subarray(0,length))).get("code");
   if (typeof code !== "string" || !/^\d{6}$/.test(code)) return form(true);
   const { data, error } = await createClientServer().rpc("fatur_verify", { p_token: token, p_code: code });
   if (error || !data) return form(true);
