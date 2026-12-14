@@ -24,11 +24,11 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
   await Promise.all((await caches.keys()).filter(k=>k.startsWith(prefix)&&k!==current).map(k=>caches.delete(k)))
 })()))
 self.addEventListener('fetch',event=>{
-  const req=event.request
-  if(req.mode==='navigate'&&req.url===self.registration.scope){
+  const req=event.request, canonical=req.url.split('#')[0]
+  if(req.mode==='navigate'&&canonical===self.registration.scope){
     event.respondWith(fetch(req).catch(()=>Response.redirect(assets[0],302)))
     return
   }
-  if(req.method!=='GET'||!assets.includes(req.url))return
-  event.respondWith(caches.open(current).then(async cache=>await cache.match(req)||fetch(req)))
+  if(req.method!=='GET'||!assets.includes(canonical))return
+  event.respondWith(caches.open(current).then(async cache=>await cache.match(canonical)||fetch(req)))
 })

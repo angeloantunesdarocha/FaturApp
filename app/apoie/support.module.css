@@ -1,0 +1,13 @@
+.shell{background:#f2f6fa;color:#122f47;min-height:100dvh;padding:0 0 120px;box-shadow:0 0 0 100vmax #f2f6fa;}
+.brand{color:#05755b}
+.shell section{border-radius:22px;box-shadow:none}
+.shell section>div:first-of-type{padding:24px;background:linear-gradient(120deg,#102d47,#145c59)}
+.shell h1{font-size:clamp(24px,4vw,32px);line-height:1.2}
+.menu{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:10px;right:10px;z-index:30;max-width:600px;margin:auto;display:flex;border-radius:24px;background:white;box-shadow:0 6px 34px #07233c26;padding:6px;border:1px solid #dce6ed}
+.menu a{flex:1;display:grid;place-items:center;font-weight:650;font-size:12px;gap:4px;padding:6px 0}
+.menu a:nth-child(3){background:#08785d;color:white;border-radius:13px}
+.shell[data-dark=true]{color:#eff8ff;background:#091827;box-shadow:0 0 0 100vmax #091827}
+.shell[data-dark=true] .brand{color:#67e8bd}
+.shell[data-dark=true] :is(section,.menu,section>div:global(.bg-slate-50),input,form :global(.bg-white)){background-color:#13283c;border-color:#29435a;color:#eff8ff}
+.shell[data-dark=true] :is(form label,legend,button[aria-pressed=false],:global(.text-slate-600),:global(.text-slate-700),:global(.text-slate-500)){color:#cde2f2}
+.shell[data-dark=true] section :is(:global(.bg-slate-100),:global(.bg-emerald-50)){color:#124a40}

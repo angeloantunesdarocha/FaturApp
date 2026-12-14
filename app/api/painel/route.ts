@@ -24,7 +24,7 @@ export async function POST(request: Request) {
       fuel:d.fuelCostForProfit, service:d.maintenance
     }));
   }
-  const response = reply({owner:user.user_id, items:data, history});
+  const response = reply({owner:user.user_id, admin:user.role === 'admin', items:data, history});
   response.cookies.set("fatur_device",user.user_id,{path:"/",sameSite:"lax",secure:process.env.NODE_ENV==="production",maxAge:86400});
   return response;
 }
