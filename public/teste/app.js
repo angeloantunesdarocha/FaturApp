@@ -702,7 +702,7 @@
   }
   function ride() {
     const p = rates();
-    return '<h1>Vale a corrida?</h1><div class="grid"><form id="ride" class="card stack">' + field("Valor ap\xF3s a taxa do app (R$)", "value", 25, 0) + '<div class="cols">' + field("Km at\xE9 buscar", "pickup", 2) + field("Km da corrida", "distance", 10, 0.01) + "</div>" + field("Tempo total em minutos", "minutes", 30, 1, 1440, 1) + rateInputs({ price: p.price ?? 6, eff: p.eff ?? 10, wear: p.wear ?? 0 }).replace('name="wear" type="number" inputmode="decimal" required', 'name="wear" type="number" inputmode="decimal"') + field("Outros gastos (R$)", "extra", 0).replace(" required", "") + field("Meta l\xEDquida por hora (R$)", "target", 25, 0.01) + '<p>Simula\xE7\xE3o com valores edit\xE1veis. Inclua a dist\xE2ncia at\xE9 a coleta s\xF3 uma vez.</p></form><section id="answer"></section></div>';
+    return '<h1>Vale a corrida?</h1><div class="grid"><form id="ride" class="card stack">' + field("Valor ap\xF3s a taxa do app (R$)", "value", 25, 0) + '<div class="cols">' + field("Km at\xE9 buscar", "pickup", 2) + field("Km da corrida", "distance", 10, 0.01) + "</div>" + field("Tempo total em minutos", "minutes", 30, 1, 1440, 1) + rateInputs({ price: p.price ?? 6, eff: p.eff ?? 10, wear: p.wear ?? 0 }).replace('name="wear" type="number" inputmode="decimal" required', 'name="wear" type="number" inputmode="decimal"') + field("Outros gastos (R$)", "extra", 0).replace(" required", "") + field("Meta líquida por hora (R$) · opcional", "target", null, 0).replace(" required", ' placeholder="Ex. 25"') + '<p>Simula\xE7\xE3o com valores edit\xE1veis. Inclua a dist\xE2ncia at\xE9 a coleta s\xF3 uma vez.</p></form><section id="answer" aria-live="polite" aria-atomic="true"></section></div>';
   }
   function estimate() {
     const f = $("#ride"), v = Object.fromEntries([...new FormData(f)].map(([k, x]) => [k, Number(x)]));
@@ -711,7 +711,16 @@
       return;
     }
     const r = resolved({ ...v, gross: v.value, fee: 0, app: 0, date: today(), hours: v.minutes / 60 }), t = totals([calculateDay([launch(r)])]);
-    $("#answer").innerHTML = hero(t, t.profit >= v.target * t.hours ? "Atinge sua meta por hora" : "Abaixo da sua meta") + '<div class="note spaced">Oferta l\xEDquida m\xEDnima para a meta <b>' + money(Math.ceil((t.cost + v.target * t.hours) * 100 - 1e-7) / 100) + '</b></div><section class="card spaced">' + breakdown(r, t) + "</section>";
+    const hourly = Math.round(t.profit * 100 * 60 / v.minutes + 1e-7);
+      const target = Math.round(v.target * 100);
+      const gap = target - hourly;
+      const severe = gap > 0 && gap * 4 >= target;
+      const level = severe ? 'critical' : gap > 0 ? 'warning' : 'success';
+      const heading = severe ? 'Muito abaixo da sua meta' : gap > 0 ? 'Abaixo da sua meta' : 'Meta atingida';
+      const minimum = (Math.round(t.cost * 100) + Math.ceil(target * v.minutes / 60)) / 100;
+      const notice = target > 0 ? '<div class="goalNotice '+level+'"><strong>'+(gap > 0 ? '⚠ ' : '✓ ')+heading+'</strong><b>'+money(hourly/100)+'/h</b><span>Meta de '+money(target/100)+'/h'+(gap>0?' · Faltam '+money(gap/100)+'/h':'')+'</span></div>' : '';
+      const offer = target > 0 ? '<div class="card spaced">Oferta mínima após a taxa do app para atingir a meta <b>'+money(minimum)+'</b></div>' : '';
+      $("#answer").innerHTML = notice + hero(t, t.profit < 0 ? 'Prejuízo estimado na corrida' : 'Valor líquido da corrida') + offer + '<section class="card spaced">' + breakdown(r, t) + "</section>";
   }
   function vehicle(rows) {
     const v = read("car", { odo: read("last", 45100), oil: 5e4, tires: 55e3 }), g = read("goals", { daily: 220, monthly: 4500 });
@@ -1031,3 +1040,4 @@
     }).catch(() => notify("N\xE3o foi poss\xEDvel ativar o modo offline."));
   }
 })();
+
