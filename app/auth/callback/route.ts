@@ -50,7 +50,7 @@ export async function GET(request: Request) {
 
     if (sessionError || !sessionData?.user) {
       console.error("OAuth exchangeCode error:", {
-        message: sessionError?.message,
+
         code: sessionError?.code,
         status: sessionError?.status,
       });
@@ -71,10 +71,14 @@ export async function GET(request: Request) {
     const sessionToken = authData?.[0]?.session_token;
 
     if (authError || !sessionToken) {
-      console.error("app_google_auth RPC error:", authError);
+      console.error("security.oauth_failed", authError?.code);
       return loginError("oauth_auth_failed", authError?.code ?? "rpc_error");
     }
 
+    if (authData?.[0]?.role === "admin" &&
+        (await supabase.rpc("fatur_pending", { p_token: sessionToken })).data === true) {
+      response.headers.set("Location", new URL("/verificar", origin).href);
+    }
     // 3. O cookie e o redirect saem na MESMA resposta HTTP. Isso evita que
     // o navegador chegue ao Dashboard antes de receber a sessão.
     response.cookies.set("faturapp_session", String(sessionToken), {
@@ -87,8 +91,8 @@ export async function GET(request: Request) {
     response.headers.set("Cache-Control", "no-store, max-age=0");
 
     return response;
-  } catch (err) {
-    console.error("Google OAuth callback unexpected error:", err);
+  } catch {
+    console.error("security.oauth_unexpected");
     return loginError("oauth_unexpected");
   }
 }
