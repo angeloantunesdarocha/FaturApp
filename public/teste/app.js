@@ -375,7 +375,7 @@
     };
   }
 
-  // teste-time.js
+  // teste-day.js
   var $ = (q) => document.querySelector(q);
   var view = $("main");
   var key = "fatur.lab.v1.";
@@ -491,8 +491,27 @@
     const profit = inc(days, "profit"), gross = inc(days, "revenueGross"), km = days.some((d) => d.km == null) ? 0 : inc(days, "km"), hours = days.some((d) => d.hours == null) ? 0 : inc(days, "hours");
     return { profit, gross, km, hours, cost: gross - profit, fuel: inc(days, "fuelCostForProfit") };
   }
-  function hero(t, title) {
-    return '<section class="card hero"><p>' + title + '</p><strong class="big ' + tone(t.profit) + '">' + money(t.profit) + '</strong><div class="cols">' + [["Faturamento", money(t.gross)], ["Taxas e gastos", money(t.cost)], ["Lucro por hora", ratio(t.profit, t.hours)], ["Lucro por km", ratio(t.profit, t.km)]].map(([l, v]) => "<div><small>" + l + "</small><strong>" + v + "</strong></div>").join("") + "</div></section>";
+  function hero(t, title, scope = "") {
+    const rideOnly = scope === "trip", daily = scope === "day";
+    const metrics = [
+      ["Faturamento bruto", money(t.gross)],
+      ["Taxas e gastos", money(t.cost)],
+      [rideOnly ? "Equivalente por hora" : "Lucro l\xEDquido por hora", ratio(t.profit, t.hours)],
+      ["Lucro por km", ratio(t.profit, t.km)]
+    ];
+    if (daily) metrics.push(["Tempo total", t.hours ? durationText(t.hours) : "\u2014"], ["Dist\xE2ncia total", t.km ? kmText(t.km) : "\u2014"], ["Bruto por hora", ratio(t.gross, t.hours)], ["Custo por km", ratio(t.cost, t.km)]);
+    let note = "";
+    if (rideOnly) note = t.hours ? money(t.profit) + " em " + durationText(t.hours) + ". O valor por hora mostra quanto renderia em 60 minutos nesse ritmo. Esta pr\xE9via considera s\xF3 a corrida atual." : "Informe a dura\xE7\xE3o para ver o equivalente por hora.";
+    if (daily) note = t.hours ? "M\xE9dia por hora = lucro l\xEDquido do dia \xF7 tempo total em horas." : t.gross || t.cost ? "Para calcular a m\xE9dia por hora, informe as dura\xE7\xF5es ou o tempo total ao fechar o turno." : "";
+    return '<section class="card hero"><p>' + title + '</p><strong class="big ' + tone(t.profit) + '">' + money(t.profit) + '</strong><div class="cols">' + metrics.map(([l, v]) => "<div><small>" + l + "</small><strong>" + v + "</strong></div>").join("") + "</div>" + (note ? '<p class="spaced">' + note + "</p>" : "") + "</section>";
+  }
+  var savedDate = "";
+  function dailyPanel(rows, days) {
+    const date = savedDate || today(), list = rows.filter((r) => r.date === date);
+    const t = totals(days.filter((d) => d.date === date));
+    const partial = list.some((r) => !r.legacy && r.fuel == null);
+    const title = partial ? "Saldo parcial do dia" : "Lucro l\xEDquido do dia";
+    return '<div class="row"><h1>' + (savedDate ? "Resumo do dia" : "Seu dia na pista") + "</h1><span>" + dateBR(date) + "</span>" + (date !== today() ? btn("Voltar para hoje", "p0") : "") + "</div>" + hero(t, title + " \xB7 " + list.length + (list.length === 1 ? " registro" : " registros"), "day") + (partial ? '<p class="note">H\xE1 corridas sem custo de combust\xEDvel. O saldo considera apenas os gastos informados.</p>' : "");
   }
   function goals(day, m) {
     const g = read("goals", { daily: 220, monthly: 4500 });
@@ -621,7 +640,7 @@
   }
   function summary() {
     const r = resolved(draft), t = totals([calculateDay([launch(r)])]);
-    $("#summary").innerHTML = hero(t, r.fuel == null ? "Saldo parcial da corrida" : "Lucro l\xEDquido da corrida") + '<section class="card spaced"><h2>Custos desta corrida</h2>' + breakdown(r, t) + "</section>";
+    $("#summary").innerHTML = hero(t, r.fuel == null ? "Saldo parcial da corrida" : "Lucro l\xEDquido da corrida", "trip") + '<section class="card spaced"><h2>Custos desta corrida</h2>' + breakdown(r, t) + "</section>";
   }
   function ride() {
     const p = rates();
@@ -645,7 +664,7 @@
     const rows = records(), days = data(rows), day = totals(days.filter((d) => d.date === today())), m = totals(days.filter((d) => d.date.startsWith(today().slice(0, 7))));
     $("nav").innerHTML = labels.map((l, i) => btn(icon(i) + l, "p" + i, i === 2 ? "add" : "")).join("");
     $("nav").children[page].setAttribute("aria-current", "page");
-    view.innerHTML = [() => '<div class="row"><h1>Seu dia na pista</h1><p>' + short(today()) + " \xB7 Bras\xEDlia</p></div>" + shifts(rows) + '<div class="grid">' + hero(day, "Lucro l\xEDquido de hoje") + goals(day.profit, m.profit) + graph(days) + '<section class="card">' + insights(days, 7) + '</section></div><div class="row card"><div><p>Lucro do m\xEAs</p><h2>' + money(m.profit) + "</h2></div>" + btn("Nova corrida +", "p2", "primary") + "</div>", () => report(rows, days), wizard, ride, () => vehicle(rows)][page]() + '<p class="foot" id="connection"></p>';
+    view.innerHTML = [() => dailyPanel(rows, days) + shifts(rows) + (savedDate && savedDate !== today() ? "" : '<div class="grid">' + goals(day.profit, m.profit) + graph(days) + '</div><section class="card">' + insights(days, 7) + '</section><div class="row card"><div><p>Lucro do m\xEAs</p><h2>' + money(m.profit) + "</h2></div>" + btn("Nova corrida +", "p2", "primary") + "</div>"), () => report(rows, days), wizard, ride, () => vehicle(rows)][page]() + '<p class="foot" id="connection"></p>';
     if (page === 2) {
       summary();
       if (step === 3) $("#entry").insertBefore($("#summary"), $("#entry").lastElementChild);
@@ -771,6 +790,7 @@
         else if (draft.end != null) store("last", draft.end);
         const car = read("car", null);
         if (!draft.distance && car && draft.end > car.odo) store("car", { ...car, odo: draft.end });
+        savedDate = draft.date;
         draft = fresh();
         store("draft", draft);
         page = step = 0;
@@ -788,6 +808,7 @@
     const a = e.target.closest("[data-a]")?.dataset.a;
     if (!a) return;
     let top = false;
+    if (a === "p0") savedDate = "";
     if (/^p[0-4]$/.test(a)) {
       page = +a[1];
       top = true;
