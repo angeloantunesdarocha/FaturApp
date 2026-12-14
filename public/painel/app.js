@@ -375,7 +375,7 @@
     };
   }
 
-  // painel-day.js
+  // painel-edit.js
   var currentDevice = () => document.cookie.split("; ").find((x) => x.startsWith("fatur_device="))?.slice(13);
   async function request(input) {
     const res = await fetch("/api/painel", { method: "POST", headers: { "Content-Type": "application/json", "X-FaturApp": "painel" }, body: JSON.stringify(input), cache: "no-store", signal: AbortSignal.timeout(15e3) });
@@ -417,6 +417,8 @@
         if (!valid(k, v)) continue;
         const marker = key + "out." + k, queued = localStorage.getItem(marker);
         if (queued && queued !== JSON.stringify(sent[k])) continue;
+        if (queued && sent[k]?.revision && sent[k].revision !== v.revision)
+          notify("Edi\xE7\xE3o n\xE3o aplicada. O turno foi fechado ou a corrida j\xE1 foi alterada em outro dispositivo.");
         localStorage.setItem(key + k, JSON.stringify(v));
         if (queued) localStorage.removeItem(marker);
       }
@@ -439,7 +441,7 @@
       syncing = true;
       try {
         const items = {};
-        for (const full of Object.keys(localStorage).filter((k) => k.startsWith(key + "out.")).slice(0, 80)) {
+        for (const full of Object.keys(localStorage).filter((k) => k.startsWith(key + "out.")).sort((a, b) => Number(a.startsWith(key + "out.closed.")) - Number(b.startsWith(key + "out.closed."))).slice(0, 80)) {
           const k = full.slice((key + "out.").length);
           items[k] = JSON.parse(localStorage.getItem(full));
         }
@@ -628,9 +630,12 @@
     function pending(date, rows = records()) {
       return rows.filter((r) => r.date === date && r.batch && !read("closed." + r.batch, null));
     }
+    function editable(r) {
+      return !!(r && r.batch && !r.legacy && /^[a-zA-Z0-9-]{1,64}$/.test(r.id) && !read("closed." + r.batch, null));
+    }
     function trip(r) {
       const t = totals(data([r], false));
-      return '<div class="line"><div class="row"><b>' + apps[r.app] + "</b><small>" + dateBR(r.date) + " \xB7 " + money(t.gross) + '</small></div><div class="row"><span>Gasto ' + money(t.cost) + '</span><strong class="' + tone(t.profit) + '">Lucro ' + money(t.profit) + "</strong></div><small>" + (r.hours ? durationText(r.hours) + " \xB7 " + money(t.profit / r.hours) + "/h" : "Dura\xE7\xE3o n\xE3o informada") + (r.batch ? read("closed." + r.batch, null) ? " \xB7 Encerrado" : " \xB7 Aberto" : "") + "</small>" + (r.legacy ? "" : '<details class="spaced"><summary>Custo total por km \xB7 ' + ratio(cents(t.cost), knownKm(r)) + (r.fuel == null ? " \xB7 parcial" : "") + "</summary>" + breakdown(r, t) + "</details>") + "</div>";
+      return '<div class="line"><div class="row"><b>' + apps[r.app] + "</b><small>" + dateBR(r.date) + " \xB7 " + money(t.gross) + '</small></div><div class="row"><span>Gasto ' + money(t.cost) + '</span><strong class="' + tone(t.profit) + '">Lucro ' + money(t.profit) + "</strong></div><small>" + (r.hours ? durationText(r.hours) + " \xB7 " + money(t.profit / r.hours) + "/h" : "Dura\xE7\xE3o n\xE3o informada") + (r.batch ? read("closed." + r.batch, null) ? " \xB7 Encerrado" : " \xB7 Aberto" : "") + "</small>" + (r.legacy ? "" : '<details class="spaced"><summary>Custo total por km \xB7 ' + ratio(cents(t.cost), knownKm(r)) + (r.fuel == null ? " \xB7 parcial" : "") + "</summary>" + breakdown(r, t) + "</details>") + (editable(r) ? btn("Editar corrida", "edit-" + r.id, "spaced") : "") + "</div>";
     }
     function ledger(rows) {
       return '<section class="card"><h2>Registros \xB7 ' + rows.length + "</h2><p>Gasto inclui taxas e despesas informadas. Cada registro anterior representa um dia inteiro.  Sem a dura\xE7\xE3o completa, o lucro por hora aparece como \u2014.</p>" + rows.slice().sort((a, b) => b.date.localeCompare(a.date) || (b.at || 0) - (a.at || 0)).map(trip).join("") + "</section>";
@@ -640,7 +645,7 @@
       const dates = [...new Set(rows.filter((r) => r.batch && !read("closed." + r.batch, null)).map((r) => r.date))].sort().reverse();
       return dates.map((date) => {
         const list = pending(date, rows), t = totals(data(list));
-        return '<section class="card stack"><div class="row"><h2>Turno aberto \xB7 ' + dateBR(date) + '</h2><span class="badge">' + list.length + ' CORRIDA(S)</span></div><div class="cols"><div><small>Gastos</small><strong>' + money(t.cost) + "</strong></div><div><small>Lucro do turno</small><strong>" + money(t.profit) + '</strong></div></div><div class="row">' + btn("+ Corrida", "more" + date, "primary") + btn("Fechar turno", "close" + date) + "</div>" + (closing === date ? '<form id="close" class="note stack"><label>Dura\xE7\xE3o total do turno (opcional)' + durationInput("duration", null) + '</label><p>O total substitui a soma das dura\xE7\xF5es para calcular o lucro por hora do turno. Sem dura\xE7\xE3o completa, a m\xE9dia fica em branco.</p><div class="row">' + btn("Cancelar", "cancel") + '<button class="primary">Confirmar encerramento</button></div></form>' : "") + "<details><summary>Conferir corridas</summary>" + list.slice().sort((a, b) => b.at - a.at).map(trip).join("") + "</details></section>";
+        return '<section class="card stack"><div class="row"><h2>Turno aberto \xB7 ' + dateBR(date) + '</h2><span class="badge">' + list.length + ' CORRIDA(S)</span></div><div class="cols"><div><small>Gastos</small><strong>' + money(t.cost) + "</strong></div><div><small>Lucro do turno</small><strong>" + money(t.profit) + '</strong></div></div><div class="row">' + btn("+ Corrida", "more" + date, "primary") + btn("Fechar turno", "close" + date) + "</div>" + (closing === date ? '<form id="close" class="note stack"><label>Dura\xE7\xE3o total do turno (opcional)' + durationInput("duration", null) + '</label><p>O total substitui a soma das dura\xE7\xF5es para calcular o lucro por hora do turno. Sem dura\xE7\xE3o completa, a m\xE9dia fica em branco.</p><div class="row">' + btn("Cancelar", "cancel") + '<button class="primary">Confirmar encerramento</button></div></form>' : "") + "<details><summary>Conferir e editar corridas</summary>" + list.slice().sort((a, b) => b.at - a.at).map(trip).join("") + "</details></section>";
       }).join("");
     }
     let mode = "day", picks = [today()];
@@ -680,15 +685,70 @@
       draft.app = [9, 7, 9, 8, 9][draft.app] ?? 0;
       draft.v = 2;
     }
+    let editing = null;
+    function beginEdit(id) {
+      const r = read("row." + id, null);
+      if (!editable(r)) {
+        notify("Esta corrida n\xE3o est\xE1 mais aberta.");
+        render();
+        return;
+      }
+      editing = { row: r, previous: draft, step, origin: page };
+      draft = {
+        ...r,
+        fuel: r.auto ? null : r.fuel,
+        service: cents((r.service || 0) - (r.reserve || 0)),
+        start: r.distance > 0 ? null : r.start,
+        end: r.distance > 0 ? null : r.end
+      };
+      closing = "";
+      page = 2;
+      step = 0;
+      render();
+      scrollTo(0, 0);
+    }
+    function endEdit() {
+      if (!editing) return;
+      draft = editing.previous;
+      step = editing.step;
+      page = editing.origin;
+      editing = null;
+    }
+    function updateRide() {
+      const old = editing.row, k = "row." + old.id, current = read(k, null);
+      if (!editable(current) || current.batch !== old.batch || current.revision !== old.revision) {
+        endEdit();
+        render();
+        notify("Corrida alterada ou turno fechado. Confira o registro atual.");
+        return;
+      }
+      const row = {
+        ...resolved(draft),
+        date: old.date,
+        id: old.id,
+        batch: old.batch,
+        at: old.at,
+        revision: uid(),
+        parent: old.revision || "",
+        base: read("out." + k, null) ? old.base || "" : old.revision || ""
+      };
+      if (!store(k, row)) return;
+      if (!old.distance && !row.distance && old.end != null && old.end === read("last", null)) store("last", row.end);
+      savedDate = old.date;
+      endEdit();
+      render();
+      scrollTo(0, 0);
+      notify("Corrida atualizada \xB7 Totais recalculados");
+    }
     function wizard() {
       const labels2 = ["Receita", "Jornada", "Despesas", "Revis\xE3o"], r = draft;
       const sections = [
-        '<label>Data<input type="date" name="date" required max="' + today() + '" value="' + r.date + '"></label><label>Aplicativo (opcional)<select name="app">' + apps.slice(0, 10).map((a, i) => '<option value="' + i + '" ' + (i === r.app ? "selected" : "") + ">" + a + "</option>").join("") + "</select></label>" + field("Receita (R$)", "gross", r.gross) + field("Taxa do aplicativo (%)", "fee", r.fee, 0, 100).replace(" required", "") + "<p>Se j\xE1 recebeu o valor l\xEDquido, use taxa zero.</p>",
+        '<label>Data<input type="date" name="date" ' + (editing ? "readonly" : "required") + ' max="' + today() + '" value="' + r.date + '"></label><label>Aplicativo (opcional)<select name="app">' + apps.slice(0, 10).map((a, i) => '<option value="' + i + '" ' + (i === r.app ? "selected" : "") + ">" + a + "</option>").join("") + "</select></label>" + field("Receita (R$)", "gross", r.gross) + field("Taxa do aplicativo (%)", "fee", r.fee, 0, 100).replace(" required", "") + "<p>Se j\xE1 recebeu o valor l\xEDquido, use taxa zero.</p>",
         field("Dist\xE2ncia da corrida (km)", "distance", r.distance, 0, 999999) + field("Km at\xE9 buscar, se ainda n\xE3o inclu\xEDdos", "pickup", r.pickup) + "<p>Ou use o hod\xF4metro abaixo, do in\xEDcio do deslocamento at\xE9 o fim da corrida. A dist\xE2ncia direta tem prioridade.</p><label>Dura\xE7\xE3o da corrida" + durationInput("hours", r.hours) + '</label><div class="cols">' + field("Km inicial", "start", r.start, 0, 9999999) + field("Km final", "end", r.end, 0, 9999999) + "</div><p>O \xFAltimo km final salvo aparece como sugest\xE3o.</p>",
         rateInputs(r) + "<p>Pre\xE7o, consumo e reserva ficam salvos neste dispositivo para as pr\xF3ximas corridas. Deixe a reserva em branco se j\xE1 incluiu a manuten\xE7\xE3o.</p>" + field("Manuten\xE7\xE3o adicional (R$)", "service", r.service) + field("Ped\xE1gio, estacionamento e outros (R$)", "extra", r.extra) + "<details " + (r.fuel != null ? "open" : "") + "><summary>J\xE1 sei o gasto com combust\xEDvel</summary>" + field("Combust\xEDvel em reais (substitui o c\xE1lculo)", "fuel", r.fuel) + "<p>Apague esse valor para voltar ao c\xE1lculo autom\xE1tico.</p></details>",
         "<div>" + pair("Data", short(r.date)) + pair("Aplicativo", apps[r.app]) + pair("Dura\xE7\xE3o", durationText(r.hours)) + pair("Taxa", (r.fee || 0) + "%") + pair("Receita", money(r.gross || 0)) + '<p class="spaced">Confira os custos e o resultado antes de salvar.</p></div>'
       ];
-      return '<h1>Nova corrida</h1><div class="grid"><form id="entry" class="card stack"><small>ETAPA ' + (step + 1) + ' DE 4</small><progress max="4" value="' + (step + 1) + '"></progress><h2>' + labels2[step] + "</h2>" + (step === 1 || step === 2 ? "<p>Opcional \xB7 Voc\xEA pode continuar sem preencher.</p>" + sections[step].replaceAll(" required", "") : sections[step]) + '<div class="row">' + (step ? btn("Voltar", "back") : btn("Ir \xE0 revis\xE3o", "quick")) + '<button class="primary">' + (step === 3 ? "Salvar corrida" : "Continuar") + '</button></div></form><div class="stack"><div id="summary"></div><p>S\xF3 os gastos informados entram no c\xE1lculo. Para lan\xE7ar s\xF3 o valor, toque em Ir \xE0 revis\xE3o. Salvar uma corrida mant\xE9m o turno aberto.</p></div></div>';
+      return (editing ? '<div class="row"><h1>Editar corrida</h1>' + btn("Cancelar edi\xE7\xE3o", "cancelEdit") + "</div>" : "<h1>Nova corrida</h1>") + '<div class="grid"><form id="entry" class="card stack"><small>ETAPA ' + (step + 1) + ' DE 4</small><progress max="4" value="' + (step + 1) + '"></progress><h2>' + labels2[step] + "</h2>" + (step === 1 || step === 2 ? "<p>Opcional \xB7 Voc\xEA pode continuar sem preencher.</p>" + sections[step].replaceAll(" required", "") : sections[step]) + '<div class="row">' + (step ? btn("Voltar", "back") : btn("Ir \xE0 revis\xE3o", "quick")) + '<button class="primary">' + (step === 3 ? editing ? "Salvar altera\xE7\xF5es" : "Salvar corrida" : "Continuar") + '</button></div></form><div class="stack"><div id="summary"></div><p>S\xF3 os gastos informados entram no c\xE1lculo. Para lan\xE7ar s\xF3 o valor, toque em Ir \xE0 revis\xE3o. Salvar uma corrida mant\xE9m o turno aberto.</p></div></div>';
     }
     const cents = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
     function kmText(n) {
@@ -784,7 +844,7 @@
       el.setSelectionRange(el.value.length, el.value.length);
       if (el.name === "hours") {
         draft.hours = hours;
-        store("draft", draft);
+        if (!editing) store("draft", draft);
         summary();
       }
     }
@@ -818,7 +878,7 @@
         return;
       }
       draft[el.name] = el.name === "date" ? el.value : el.value === "" ? null : Number(el.value);
-      store("draft", draft);
+      if (!editing) store("draft", draft);
       summary();
     };
     view.onsubmit = (e) => {
@@ -861,6 +921,10 @@
         }
         if (step < 3) step++;
         else {
+          if (editing) {
+            updateRide();
+            return;
+          }
           const id = uid();
           const batch = pending(draft.date)[0]?.batch || uid();
           if (!store("row." + id, { ...resolved(draft), id, batch, at: Date.now() })) return;
@@ -886,6 +950,20 @@
     document.addEventListener("click", (e) => {
       const a = e.target.closest("[data-a]")?.dataset.a;
       if (!a) return;
+      if (a.startsWith("edit-")) {
+        beginEdit(a.slice(5));
+        return;
+      }
+      if (a === "cancelEdit") {
+        endEdit();
+        render();
+        scrollTo(0, 0);
+        return;
+      }
+      if (editing && (a === "conta" || /^p[0-4]$/.test(a))) {
+        if (a === "p2" || !confirm("Descartar as altera\xE7\xF5es desta corrida?")) return;
+        endEdit();
+      }
       let top = false;
       if (a === "p0") savedDate = "";
       if (a === "logout") {
@@ -974,6 +1052,7 @@
     });
     render();
     function followHash() {
+      endEdit();
       page = fromHash();
       closing = "";
       render();
