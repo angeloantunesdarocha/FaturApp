@@ -375,7 +375,7 @@
     };
   }
 
-  // teste-cost.js
+  // teste-time.js
   var $ = (q) => document.querySelector(q);
   var view = $("main");
   var key = "fatur.lab.v1.";
@@ -505,7 +505,7 @@
   }
   function details(days) {
     const d = days.find((d2) => d2.date === selected);
-    return '<div class="note">' + short(selected) + " \xB7 " + (d ? "Lucro de <b>" + money(d.profit) + "</b> em " + (d.km == null ? "\u2014" : Math.round(d.km * 10) / 10) + " km \xB7 " + (d.hours == null ? "\u2014" : d.hours.toFixed(1).replace(".", ",")) + " h" : "Sem lan\xE7amentos") + "</div>";
+    return '<div class="note">' + short(selected) + " \xB7 " + (d ? "Lucro de <b>" + money(d.profit) + "</b> em " + (d.km == null ? "\u2014" : Math.round(d.km * 10) / 10) + " km \xB7 " + durationText(d.hours) : "Sem lan\xE7amentos") + "</div>";
   }
   function insights(days, n) {
     const t = today(), now = days.filter((d) => d.date > shift(t, -n) && d.date <= t), past = days.filter((d) => d.date > shift(t, -2 * n) && d.date <= shift(t, -n));
@@ -530,7 +530,7 @@
   }
   function trip(r) {
     const t = totals(data([r], false));
-    return '<div class="line"><div class="row"><b>' + apps[r.app] + "</b><small>" + dateBR(r.date) + " \xB7 " + money(t.gross) + '</small></div><div class="row"><span>Gasto ' + money(t.cost) + '</span><strong class="' + tone(t.profit) + '">Lucro ' + money(t.profit) + "</strong></div><small>" + (r.hours ? money(t.profit / r.hours) + "/h" : "Dura\xE7\xE3o n\xE3o informada") + (r.batch ? read("closed." + r.batch, null) ? " \xB7 Encerrado" : " \xB7 Aberto" : "") + "</small>" + (r.legacy ? "" : '<details class="spaced"><summary>Custo total por km \xB7 ' + ratio(cents(t.cost), knownKm(r)) + (r.fuel == null ? " \xB7 parcial" : "") + "</summary>" + breakdown(r, t) + "</details>") + "</div>";
+    return '<div class="line"><div class="row"><b>' + apps[r.app] + "</b><small>" + dateBR(r.date) + " \xB7 " + money(t.gross) + '</small></div><div class="row"><span>Gasto ' + money(t.cost) + '</span><strong class="' + tone(t.profit) + '">Lucro ' + money(t.profit) + "</strong></div><small>" + (r.hours ? durationText(r.hours) + " \xB7 " + money(t.profit / r.hours) + "/h" : "Dura\xE7\xE3o n\xE3o informada") + (r.batch ? read("closed." + r.batch, null) ? " \xB7 Encerrado" : " \xB7 Aberto" : "") + "</small>" + (r.legacy ? "" : '<details class="spaced"><summary>Custo total por km \xB7 ' + ratio(cents(t.cost), knownKm(r)) + (r.fuel == null ? " \xB7 parcial" : "") + "</summary>" + breakdown(r, t) + "</details>") + "</div>";
   }
   function ledger(rows) {
     return '<section class="card"><h2>Corridas \xB7 ' + rows.length + "</h2><p>Gasto inclui taxas e despesas informadas. Sem a dura\xE7\xE3o completa, o lucro por hora aparece como \u2014.</p>" + rows.slice().sort((a, b) => b.date.localeCompare(a.date) || (b.at || 0) - (a.at || 0)).map(trip).join("") + "</section>";
@@ -540,7 +540,7 @@
     const dates = [...new Set(rows.filter((r) => r.batch && !read("closed." + r.batch, null)).map((r) => r.date))].sort().reverse();
     return dates.map((date) => {
       const list = pending(date, rows), t = totals(data(list));
-      return '<section class="card stack"><div class="row"><h2>Turno aberto \xB7 ' + dateBR(date) + '</h2><span class="badge">' + list.length + ' CORRIDA(S)</span></div><div class="cols"><div><small>Gastos</small><strong>' + money(t.cost) + "</strong></div><div><small>Lucro do turno</small><strong>" + money(t.profit) + '</strong></div></div><div class="row">' + btn("+ Corrida", "more" + date, "primary") + btn("Fechar turno", "close" + date) + "</div>" + (closing === date ? '<form id="close" class="note stack"><label>Horas totais do turno (opcional)<input type="number" min="0.01" max="24" name="duration" step="0.01" inputmode="decimal" placeholder="Ex. 8,5"></label><p>O total substitui a soma das dura\xE7\xF5es para calcular o lucro por hora do turno. Sem dura\xE7\xE3o completa, a m\xE9dia fica em branco.</p><div class="row">' + btn("Cancelar", "cancel") + '<button class="primary">Confirmar encerramento</button></div></form>' : "") + "<details><summary>Conferir corridas</summary>" + list.slice().sort((a, b) => b.at - a.at).map(trip).join("") + "</details></section>";
+      return '<section class="card stack"><div class="row"><h2>Turno aberto \xB7 ' + dateBR(date) + '</h2><span class="badge">' + list.length + ' CORRIDA(S)</span></div><div class="cols"><div><small>Gastos</small><strong>' + money(t.cost) + "</strong></div><div><small>Lucro do turno</small><strong>" + money(t.profit) + '</strong></div></div><div class="row">' + btn("+ Corrida", "more" + date, "primary") + btn("Fechar turno", "close" + date) + "</div>" + (closing === date ? '<form id="close" class="note stack"><label>Dura\xE7\xE3o total do turno (opcional)' + durationInput("duration", null) + '</label><p>O total substitui a soma das dura\xE7\xF5es para calcular o lucro por hora do turno. Sem dura\xE7\xE3o completa, a m\xE9dia fica em branco.</p><div class="row">' + btn("Cancelar", "cancel") + '<button class="primary">Confirmar encerramento</button></div></form>' : "") + "<details><summary>Conferir corridas</summary>" + list.slice().sort((a, b) => b.at - a.at).map(trip).join("") + "</details></section>";
     }).join("");
   }
   var mode = "day";
@@ -581,9 +581,9 @@
     const labels2 = ["Receita", "Jornada", "Despesas", "Revis\xE3o"], r = draft;
     const sections = [
       '<label>Data<input type="date" name="date" required max="' + today() + '" value="' + r.date + '"></label><label>Aplicativo (opcional)<select name="app">' + apps.map((a, i) => '<option value="' + i + '" ' + (i === r.app ? "selected" : "") + ">" + a + "</option>").join("") + "</select></label>" + field("Receita (R$)", "gross", r.gross) + field("Taxa do aplicativo (%)", "fee", r.fee, 0, 100).replace(" required", "") + "<p>Se j\xE1 recebeu o valor l\xEDquido, use taxa zero.</p>",
-      field("Dist\xE2ncia da corrida (km)", "distance", r.distance, 0, 999999) + field("Km at\xE9 buscar, se ainda n\xE3o inclu\xEDdos", "pickup", r.pickup) + "<p>Ou use o hod\xF4metro abaixo, do in\xEDcio do deslocamento at\xE9 o fim da corrida. A dist\xE2ncia direta tem prioridade.</p>" + field("Horas da corrida (1,5 = 1h30)", "hours", r.hours, 0.01, 24) + '<div class="cols">' + field("Km inicial", "start", r.start, 0, 9999999) + field("Km final", "end", r.end, 0, 9999999) + "</div><p>O \xFAltimo km final salvo aparece como sugest\xE3o.</p>",
+      field("Dist\xE2ncia da corrida (km)", "distance", r.distance, 0, 999999) + field("Km at\xE9 buscar, se ainda n\xE3o inclu\xEDdos", "pickup", r.pickup) + "<p>Ou use o hod\xF4metro abaixo, do in\xEDcio do deslocamento at\xE9 o fim da corrida. A dist\xE2ncia direta tem prioridade.</p><label>Dura\xE7\xE3o da corrida" + durationInput("hours", r.hours) + '</label><div class="cols">' + field("Km inicial", "start", r.start, 0, 9999999) + field("Km final", "end", r.end, 0, 9999999) + "</div><p>O \xFAltimo km final salvo aparece como sugest\xE3o.</p>",
       rateInputs(r) + "<p>Pre\xE7o, consumo e reserva ficam salvos neste dispositivo para as pr\xF3ximas corridas. Deixe a reserva em branco se j\xE1 incluiu a manuten\xE7\xE3o.</p>" + field("Manuten\xE7\xE3o adicional (R$)", "service", r.service) + field("Ped\xE1gio, estacionamento e outros (R$)", "extra", r.extra) + "<details " + (r.fuel != null ? "open" : "") + "><summary>J\xE1 sei o gasto com combust\xEDvel</summary>" + field("Combust\xEDvel em reais (substitui o c\xE1lculo)", "fuel", r.fuel) + "<p>Apague esse valor para voltar ao c\xE1lculo autom\xE1tico.</p></details>",
-      "<div>" + pair("Data", short(r.date)) + pair("Aplicativo", apps[r.app]) + pair("Horas", r.hours ?? "\u2014") + pair("Taxa", (r.fee || 0) + "%") + pair("Receita", money(r.gross || 0)) + '<p class="spaced">Confira os custos e o resultado antes de salvar.</p></div>'
+      "<div>" + pair("Data", short(r.date)) + pair("Aplicativo", apps[r.app]) + pair("Dura\xE7\xE3o", durationText(r.hours)) + pair("Taxa", (r.fee || 0) + "%") + pair("Receita", money(r.gross || 0)) + '<p class="spaced">Confira os custos e o resultado antes de salvar.</p></div>'
     ];
     return '<h1>Nova corrida</h1><div class="grid"><form id="entry" class="card stack"><small>ETAPA ' + (step + 1) + ' DE 4</small><progress max="4" value="' + (step + 1) + '"></progress><h2>' + labels2[step] + "</h2>" + (step === 1 || step === 2 ? "<p>Opcional \xB7 Voc\xEA pode continuar sem preencher.</p>" + sections[step].replaceAll(" required", "") : sections[step]) + '<div class="row">' + (step ? btn("Voltar", "back") : btn("Ir \xE0 revis\xE3o", "quick")) + '<button class="primary">' + (step === 3 ? "Salvar corrida" : "Continuar") + '</button></div></form><div class="stack"><div id="summary"></div><p>S\xF3 os gastos informados entram no c\xE1lculo. Para lan\xE7ar s\xF3 o valor, toque em Ir \xE0 revis\xE3o. Salvar uma corrida mant\xE9m o turno aberto.</p></div></div>';
   }
@@ -662,7 +662,55 @@
   function statusLine() {
     $("#connection").textContent = (navigator.onLine ? "" : "Sem internet \xB7 ") + "Ambiente de teste \xB7 Apenas neste navegador \xB7 " + (read("sample", true) ? "Exemplos ativos" : "Exemplos ocultos");
   }
+  function durationText(hours) {
+    if (hours == null || !Number.isFinite(hours)) return "\u2014";
+    const total = Math.round(hours * 60), h = Math.floor(total / 60), m = pad(total % 60);
+    return h ? h + "hr e " + m + " min" : "0:" + m + " min";
+  }
+  function durationInput(name, hours) {
+    const total = Math.round((hours || 0) * 60);
+    const digits = total ? String(Math.floor(total / 60) * 100 + total % 60) : "";
+    const text = digits ? durationText(hours) : "";
+    return '<input type="text" inputmode="numeric" autocomplete="off" name="' + name + '" data-clock="' + digits + '" value="' + text + '" placeholder="40 ou 120" aria-describedby="time-' + name + '"><small id="time-' + name + '">Digite 40 para 0:40 min ou 120 para 1hr e 20 min.</small>';
+  }
+  function setClock(el, input) {
+    const digits = input.replace(/^0+(?=\d)/, "");
+    el.dataset.clock = digits;
+    const n = Number(digits), total = Math.floor(n / 100) * 60 + n % 100;
+    const invalid = digits.length > 4 || total > 1440;
+    const hours = invalid || !digits || !total ? null : total / 60;
+    el.setCustomValidity(invalid ? "Informe uma dura\xE7\xE3o de at\xE9 24 horas." : digits && !total ? "Informe pelo menos 1 minuto ou deixe em branco." : "");
+    el.value = invalid ? digits : digits ? durationText(total / 60) : "";
+    el.dataset.hours = hours == null ? "" : String(hours);
+    el.setSelectionRange(el.value.length, el.value.length);
+    if (el.name === "hours") {
+      draft.hours = hours;
+      store("draft", draft);
+      summary();
+    }
+  }
+  view.addEventListener("beforeinput", (e) => {
+    const el = e.target;
+    if (!el.matches("input[data-clock]") || !e.cancelable) return;
+    const selected2 = el.selectionStart !== el.selectionEnd;
+    const old = selected2 ? "" : el.dataset.clock;
+    if (e.inputType.startsWith("delete")) {
+      e.preventDefault();
+      setClock(el, old.slice(0, -1));
+    } else if (e.inputType.startsWith("insert") && typeof e.data === "string") {
+      e.preventDefault();
+      const digits = e.data.replace(/\D/g, "");
+      if (digits) setClock(el, (old + digits).slice(0, 5));
+    }
+  });
+  view.addEventListener("click", (e) => {
+    if (e.target.matches("input[data-clock]")) e.target.select();
+  });
   view.oninput = (e) => {
+    if (e.target.matches("input[data-clock]")) {
+      setClock(e.target, e.target.value.replace(/\D/g, ""));
+      return;
+    }
     if (page === 3) estimate();
     if (page !== 2) return;
     const el = e.target;
@@ -688,7 +736,7 @@
         render();
         return;
       }
-      const hours = Number(form.elements.duration.value) || null;
+      const hours = Number(form.elements.duration.dataset.hours) || null;
       if (!store("closed." + rides[0].batch, { hours, at: Date.now() })) return;
       mode = "day";
       picks = [closing];
