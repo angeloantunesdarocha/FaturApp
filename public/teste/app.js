@@ -375,7 +375,7 @@
     };
   }
 
-  // painel.js
+  // teste-cost.js
   var $ = (q) => document.querySelector(q);
   var view = $("main");
   var key = "fatur.lab.v1.";
@@ -530,7 +530,7 @@
   }
   function trip(r) {
     const t = totals(data([r], false));
-    return '<div class="line"><div class="row"><b>' + apps[r.app] + "</b><small>" + dateBR(r.date) + " \xB7 " + money(t.gross) + '</small></div><div class="row"><span>Gasto ' + money(t.cost) + '</span><strong class="' + tone(t.profit) + '">Lucro ' + money(t.profit) + "</strong></div><small>" + (r.hours ? money(t.profit / r.hours) + "/h" : "Dura\xE7\xE3o n\xE3o informada") + (r.batch ? read("closed." + r.batch, null) ? " \xB7 Encerrado" : " \xB7 Aberto" : "") + "</small></div>";
+    return '<div class="line"><div class="row"><b>' + apps[r.app] + "</b><small>" + dateBR(r.date) + " \xB7 " + money(t.gross) + '</small></div><div class="row"><span>Gasto ' + money(t.cost) + '</span><strong class="' + tone(t.profit) + '">Lucro ' + money(t.profit) + "</strong></div><small>" + (r.hours ? money(t.profit / r.hours) + "/h" : "Dura\xE7\xE3o n\xE3o informada") + (r.batch ? read("closed." + r.batch, null) ? " \xB7 Encerrado" : " \xB7 Aberto" : "") + "</small>" + (r.legacy ? "" : '<details class="spaced"><summary>Custo total por km \xB7 ' + ratio(cents(t.cost), knownKm(r)) + (r.fuel == null ? " \xB7 parcial" : "") + "</summary>" + breakdown(r, t) + "</details>") + "</div>";
   }
   function ledger(rows) {
     return '<section class="card"><h2>Corridas \xB7 ' + rows.length + "</h2><p>Gasto inclui taxas e despesas informadas. Sem a dura\xE7\xE3o completa, o lucro por hora aparece como \u2014.</p>" + rows.slice().sort((a, b) => b.date.localeCompare(a.date) || (b.at || 0) - (a.at || 0)).map(trip).join("") + "</section>";
@@ -570,7 +570,7 @@
     picks = only ? [d] : [.../* @__PURE__ */ new Set([...picks, d])].sort();
     render();
   }
-  var fresh = () => ({ date: today(), v: 2, app: 0, gross: null, fee: 0, start: read("last", null), end: null, hours: null, fuel: null, service: null, extra: null });
+  var fresh = () => ({ ...rates(), pickup: null, distance: null, date: today(), v: 2, app: 0, gross: null, fee: 0, start: read("last", null), end: null, hours: null, fuel: null, service: null, extra: null });
   var draft = read("draft", null) || fresh();
   if (typeof draft.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(draft.date)) draft.date = today();
   if (draft.v !== 2) {
@@ -581,17 +581,51 @@
     const labels2 = ["Receita", "Jornada", "Despesas", "Revis\xE3o"], r = draft;
     const sections = [
       '<label>Data<input type="date" name="date" required max="' + today() + '" value="' + r.date + '"></label><label>Aplicativo (opcional)<select name="app">' + apps.map((a, i) => '<option value="' + i + '" ' + (i === r.app ? "selected" : "") + ">" + a + "</option>").join("") + "</select></label>" + field("Receita (R$)", "gross", r.gross) + field("Taxa do aplicativo (%)", "fee", r.fee, 0, 100).replace(" required", "") + "<p>Se j\xE1 recebeu o valor l\xEDquido, use taxa zero.</p>",
-      field("Horas da corrida (1,5 = 1h30)", "hours", r.hours, 0.01, 24) + '<div class="cols">' + field("Km inicial", "start", r.start, 0, 9999999) + field("Km final", "end", r.end, 0, 9999999) + "</div><p>O \xFAltimo km final salvo aparece como sugest\xE3o.</p>",
-      field("Combust\xEDvel consumido (R$)", "fuel", r.fuel) + field("Manuten\xE7\xE3o (R$)", "service", r.service) + field("Outros gastos (R$)", "extra", r.extra) + "<p>Considere apenas os gastos desta corrida. Evite contar o mesmo custo em dois aplicativos.</p>",
-      "<div>" + pair("Data", short(r.date)) + pair("Aplicativo", apps[r.app]) + pair("Jornada", (r.hours ?? "\u2014") + " h \xB7 " + (r.start == null || r.end == null ? "\u2014" : r.end - r.start) + " km") + pair("Taxa", r.fee + "%") + pair("Combust\xEDvel", money(r.fuel || 0)) + pair("Manuten\xE7\xE3o", money(r.service || 0)) + pair("Outros gastos", money(r.extra || 0)) + "</div>"
+      field("Dist\xE2ncia da corrida (km)", "distance", r.distance, 0, 999999) + field("Km at\xE9 buscar, se ainda n\xE3o inclu\xEDdos", "pickup", r.pickup) + "<p>Ou use o hod\xF4metro abaixo, do in\xEDcio do deslocamento at\xE9 o fim da corrida. A dist\xE2ncia direta tem prioridade.</p>" + field("Horas da corrida (1,5 = 1h30)", "hours", r.hours, 0.01, 24) + '<div class="cols">' + field("Km inicial", "start", r.start, 0, 9999999) + field("Km final", "end", r.end, 0, 9999999) + "</div><p>O \xFAltimo km final salvo aparece como sugest\xE3o.</p>",
+      rateInputs(r) + "<p>Pre\xE7o, consumo e reserva ficam salvos neste dispositivo para as pr\xF3ximas corridas. Deixe a reserva em branco se j\xE1 incluiu a manuten\xE7\xE3o.</p>" + field("Manuten\xE7\xE3o adicional (R$)", "service", r.service) + field("Ped\xE1gio, estacionamento e outros (R$)", "extra", r.extra) + "<details " + (r.fuel != null ? "open" : "") + "><summary>J\xE1 sei o gasto com combust\xEDvel</summary>" + field("Combust\xEDvel em reais (substitui o c\xE1lculo)", "fuel", r.fuel) + "<p>Apague esse valor para voltar ao c\xE1lculo autom\xE1tico.</p></details>",
+      "<div>" + pair("Data", short(r.date)) + pair("Aplicativo", apps[r.app]) + pair("Horas", r.hours ?? "\u2014") + pair("Taxa", (r.fee || 0) + "%") + pair("Receita", money(r.gross || 0)) + '<p class="spaced">Confira os custos e o resultado antes de salvar.</p></div>'
     ];
     return '<h1>Nova corrida</h1><div class="grid"><form id="entry" class="card stack"><small>ETAPA ' + (step + 1) + ' DE 4</small><progress max="4" value="' + (step + 1) + '"></progress><h2>' + labels2[step] + "</h2>" + (step === 1 || step === 2 ? "<p>Opcional \xB7 Voc\xEA pode continuar sem preencher.</p>" + sections[step].replaceAll(" required", "") : sections[step]) + '<div class="row">' + (step ? btn("Voltar", "back") : btn("Ir \xE0 revis\xE3o", "quick")) + '<button class="primary">' + (step === 3 ? "Salvar corrida" : "Continuar") + '</button></div></form><div class="stack"><div id="summary"></div><p>S\xF3 os gastos informados entram no c\xE1lculo. Para lan\xE7ar s\xF3 o valor, toque em Ir \xE0 revis\xE3o. Salvar uma corrida mant\xE9m o turno aberto.</p></div></div>';
   }
+  var cents = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+  function kmText(n) {
+    return n.toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + " km";
+  }
+  var knownKm = (r) => r.start != null && r.end != null ? cents(r.end - r.start) : 0;
+  function rates() {
+    const p = read("motor", {});
+    return { price: p.price ?? null, eff: p.eff ?? null, wear: p.wear ?? null };
+  }
+  function resolved(r) {
+    const direct = r.distance > 0;
+    const km = direct ? cents(r.distance + (r.pickup || 0)) : knownKm(r);
+    const auto = km > 0 && r.eff > 0 && r.price > 0 && r.fuel == null;
+    const reserve = km > 0 && r.wear > 0 ? cents(km * r.wear) : 0;
+    return {
+      ...r,
+      start: direct ? 0 : r.start,
+      end: direct ? km : r.end,
+      fuel: auto ? cents(km * r.price / r.eff) : r.fuel,
+      auto,
+      reserve,
+      service: cents((r.service || 0) + reserve)
+    };
+  }
+  function rateInputs(r) {
+    return '<div class="cols">' + field("Pre\xE7o (R$/litro)", "price", r.price, 1e-3, 999, 1e-3) + field("Consumo (km/l)", "eff", r.eff, 0.01, 999) + "</div>" + field("Reserva de manuten\xE7\xE3o (R$/km)", "wear", r.wear, 0, 999, 1e-3);
+  }
+  function breakdown(r, t) {
+    const km = Math.max(0, knownKm(r)), fee = cents(t.cost - (r.fuel || 0) - (r.service || 0) - (r.extra || 0));
+    const partial = r.fuel == null;
+    return '<div class="costs">' + pair("Dist\xE2ncia total", km > 0 ? kmText(km) : "\u2014") + pair("Combust\xEDvel" + (r.auto && r.eff > 0 ? " \xB7 " + (km / r.eff).toLocaleString("pt-BR", { maximumFractionDigits: 3 }) + " L" : ""), partial ? "\u2014" : money(r.fuel)) + pair("Manuten\xE7\xE3o e reserva", money(r.service || 0)) + pair("Outros gastos", money(r.extra || 0)) + pair("Custo do ve\xEDculo por km", ratio(cents(t.cost - fee), km)) + pair("Taxa do aplicativo", money(fee)) + pair("Custo total por km", ratio(cents(t.cost), km)) + pair("Gasto total", money(cents(t.cost))) + pair("Sobra l\xEDquida", money(cents(t.profit))) + (partial ? '<p class="note spaced">Resultado parcial \xB7 combust\xEDvel n\xE3o inclu\xEDdo. Informe dist\xE2ncia, pre\xE7o e consumo ou o gasto em reais.</p>' : "") + (!km ? "<p>Informe a dist\xE2ncia para calcular o custo por km.</p>" : "") + "</div>";
+  }
   function summary() {
-    $("#summary").innerHTML = hero(totals([calculateDay([launch(draft)])]), "Lucro desta corrida");
+    const r = resolved(draft), t = totals([calculateDay([launch(r)])]);
+    $("#summary").innerHTML = hero(t, r.fuel == null ? "Saldo parcial da corrida" : "Lucro l\xEDquido da corrida") + '<section class="card spaced"><h2>Custos desta corrida</h2>' + breakdown(r, t) + "</section>";
   }
   function ride() {
-    return '<h1>Vale a corrida?</h1><div class="grid"><form id="ride" class="card stack">' + field("Valor l\xEDquido oferecido (R$)", "value", 25, 0) + '<div class="cols">' + field("Km at\xE9 buscar", "pickup", 2) + field("Km da corrida", "distance", 10, 0.01) + "</div>" + field("Tempo total em minutos", "minutes", 30, 1, 1440, 1) + field("Custo por km (R$)", "cost", 0.72) + field("Meta l\xEDquida por hora (R$)", "target", 25, 0.01) + '</form><section id="answer"></section></div>';
+    const p = rates();
+    return '<h1>Vale a corrida?</h1><div class="grid"><form id="ride" class="card stack">' + field("Valor ap\xF3s a taxa do app (R$)", "value", 25, 0) + '<div class="cols">' + field("Km at\xE9 buscar", "pickup", 2) + field("Km da corrida", "distance", 10, 0.01) + "</div>" + field("Tempo total em minutos", "minutes", 30, 1, 1440, 1) + rateInputs({ price: p.price ?? 6, eff: p.eff ?? 10, wear: p.wear ?? 0 }).replace('name="wear" type="number" inputmode="decimal" required', 'name="wear" type="number" inputmode="decimal"') + field("Outros gastos (R$)", "extra", 0).replace(" required", "") + field("Meta l\xEDquida por hora (R$)", "target", 25, 0.01) + '<p>Simula\xE7\xE3o com valores edit\xE1veis. Inclua a dist\xE2ncia at\xE9 a coleta s\xF3 uma vez.</p></form><section id="answer"></section></div>';
   }
   function estimate() {
     const f = $("#ride"), v = Object.fromEntries([...new FormData(f)].map(([k, x]) => [k, Number(x)]));
@@ -599,8 +633,8 @@
       $("#answer").innerHTML = "<p>Confira os valores.</p>";
       return;
     }
-    const km = v.pickup + v.distance, profit = v.value - km * v.cost, hours = v.minutes / 60;
-    $("#answer").innerHTML = hero({ profit, gross: v.value, cost: km * v.cost, hours, km }, profit >= v.target * hours ? "Atinge sua meta por hora" : "Abaixo da sua meta") + '<div class="note spaced">Oferta l\xEDquida m\xEDnima para a meta <b>' + money(Math.ceil((km * v.cost + v.target * hours) * 100 - 1e-7) / 100) + "</b></div>";
+    const r = resolved({ ...v, gross: v.value, fee: 0, app: 0, date: today(), hours: v.minutes / 60 }), t = totals([calculateDay([launch(r)])]);
+    $("#answer").innerHTML = hero(t, t.profit >= v.target * t.hours ? "Atinge sua meta por hora" : "Abaixo da sua meta") + '<div class="note spaced">Oferta l\xEDquida m\xEDnima para a meta <b>' + money(Math.ceil((t.cost + v.target * t.hours) * 100 - 1e-7) / 100) + '</b></div><section class="card spaced">' + breakdown(r, t) + "</section>";
   }
   function vehicle(rows) {
     const v = read("car", { odo: read("last", 45100), oil: 5e4, tires: 55e3 }), g = read("goals", { daily: 220, monthly: 4500 });
@@ -612,7 +646,10 @@
     $("nav").innerHTML = labels.map((l, i) => btn(icon(i) + l, "p" + i, i === 2 ? "add" : "")).join("");
     $("nav").children[page].setAttribute("aria-current", "page");
     view.innerHTML = [() => '<div class="row"><h1>Seu dia na pista</h1><p>' + short(today()) + " \xB7 Bras\xEDlia</p></div>" + shifts(rows) + '<div class="grid">' + hero(day, "Lucro l\xEDquido de hoje") + goals(day.profit, m.profit) + graph(days) + '<section class="card">' + insights(days, 7) + '</section></div><div class="row card"><div><p>Lucro do m\xEAs</p><h2>' + money(m.profit) + "</h2></div>" + btn("Nova corrida +", "p2", "primary") + "</div>", () => report(rows, days), wizard, ride, () => vehicle(rows)][page]() + '<p class="foot" id="connection"></p>';
-    if (page === 2) summary();
+    if (page === 2) {
+      summary();
+      if (step === 3) $("#entry").insertBefore($("#summary"), $("#entry").lastElementChild);
+    }
     if (page === 0 && read("sample", true)) {
       const info = document.createElement("div");
       info.className = "row note";
@@ -665,7 +702,13 @@
       return;
     }
     if (form.id === "entry") {
-      if ((step === 1 || step === 3) && draft.end != null && draft.start != null && draft.end < draft.start) {
+      if ((step === 1 || step === 3) && draft.pickup > 0 && !draft.distance) {
+        step = 1;
+        render();
+        notify("Informe a dist\xE2ncia da corrida ou limpe os km at\xE9 buscar.");
+        return;
+      }
+      if ((step === 1 || step === 3) && !draft.distance && draft.end != null && draft.start != null && draft.end < draft.start) {
         notify("Km final menor que o inicial.");
         return;
       }
@@ -673,11 +716,13 @@
       else {
         const id = uid();
         const batch = pending(draft.date)[0]?.batch || uid();
-        if (!store("row." + id, { ...draft, id, batch, at: Date.now() })) return;
+        if (!store("row." + id, { ...resolved(draft), id, batch, at: Date.now() })) return;
         if (read("sample", true)) store("sample", false);
-        if (draft.end != null) store("last", draft.end);
+        store("motor", { price: draft.price ?? null, eff: draft.eff ?? null, wear: draft.wear ?? null });
+        if (draft.distance > 0) store("last", null);
+        else if (draft.end != null) store("last", draft.end);
         const car = read("car", null);
-        if (car && draft.end > car.odo) store("car", { ...car, odo: draft.end });
+        if (!draft.distance && car && draft.end > car.odo) store("car", { ...car, odo: draft.end });
         draft = fresh();
         store("draft", draft);
         page = step = 0;
@@ -709,7 +754,7 @@
     }
     if (a === "quick") {
       if (!$("#entry").reportValidity()) return;
-      step = draft.end != null && draft.start != null && draft.end < draft.start ? 1 : 3;
+      step = !draft.distance && draft.end != null && draft.start != null && draft.end < draft.start ? 1 : 3;
       top = true;
     }
     if (a === "back") step = Math.max(0, step - 1);
