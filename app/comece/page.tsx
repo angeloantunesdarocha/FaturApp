@@ -2,7 +2,6 @@ import Link from "next/link";
 import BeforeAfterSection from "@/components/BeforeAfterSection";
 import FeatureGrid from "@/components/FeatureGrid";
 import FaqSection from "@/components/FaqSection";
-import HeroLiveSimulator from "@/components/HeroLiveSimulator";
 import RevealOnScroll from "@/components/RevealOnScroll";
 import DriverScenarios from "@/components/DriverScenarios";
 
@@ -24,29 +23,21 @@ export default function StartPage() {
             <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-300"><span>✓ Grátis</span><span>✓ Sem pedir cartão</span><span>✓ Leva 1 minuto</span></div>
           </RevealOnScroll>
 
-          <RevealOnScroll direction="right" delay={120} className="min-w-0">
-            <HeroLiveSimulator />
+          <RevealOnScroll direction="right" delay={120} className="min-w-0 text-center">
+            <h2 className="mb-2 text-xl font-bold text-emerald-300">Demonstração interativa</h2>
+            <p className="mx-auto mb-4 max-w-sm text-sm leading-6 text-slate-200">Use dados fictícios. Em Lançar, registre uma corrida. Em Análise, compare o lucro por aplicativo e por período.</p>
+            <div className="mx-auto w-full max-w-[384px] overflow-hidden rounded-[24px] border-2 sm:rounded-[40px] sm:border-[9px] border-slate-700 bg-slate-100 shadow-xl">
+              <iframe title="Demonstração do painel FaturApp" loading="lazy" src="/teste/index.html" className="block h-[660px] w-full border-0" />
+            </div>
+              <a href="/teste/index.html" className="mt-4 inline-block rounded-xl bg-emerald-300 px-5 py-3 font-bold text-slate-900">Experimentar em tela cheia →</a>
           </RevealOnScroll>
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-5xl items-center gap-8 px-5 py-12 md:grid-cols-2">
-        <div className="space-y-5">
-          <p className="font-bold text-emerald-300">DEMONSTRAÇÃO INTERATIVA</p>
-          <h2 className="text-3xl font-extrabold">Quanto vale cada hora na rua?</h2>
-          <p>Motorista? Compare um turno no MobJan com outro na 99. Entregador? Inclua o deslocamento até o restaurante e confira se a entrega atinge sua meta.</p>
-          <p>Em Análise, escolha o período e abra Imprimir / PDF para conferir o relatório. Use somente valores fictícios nesta demonstração local.</p>
-          <a href="/teste/index.html" className="inline-block rounded-xl bg-emerald-300 px-5 py-3 font-bold text-slate-900">Experimentar em tela cheia →</a>
-        </div>
-        <div className="mx-auto w-full max-w-[384px] overflow-hidden rounded-[40px] border-[9px] border-slate-700 bg-slate-100 shadow-xl">
-          <iframe title="Demonstração do painel FaturApp" loading="lazy" src="/teste/index.html" className="block h-[660px] w-full border-0" />
-        </div>
-      </section>
-      <Link href="/cadastro" className="fixed bottom-4 right-4 z-40 rounded-full bg-emerald-300 px-5 py-3 font-bold text-slate-900 shadow-lg sm:hidden">Criar conta grátis</Link>
       <DriverScenarios />
       <section className="bg-white px-4 py-14 text-[#123B63] sm:px-8 lg:px-16" aria-labelledby="example-title">
         <div className="mx-auto grid max-w-6xl items-center gap-8 md:grid-cols-2">
-          <div><p className="text-xs font-bold uppercase tracking-widest text-emerald-700">Veja o resultado na prática</p><h2 id="example-title" className="mt-3 text-3xl font-black">Seu faturamento é só o começo da conta.</h2><p className="mt-4 leading-7 text-slate-600">Neste exemplo, R$ 280 viram R$ 135 depois dos custos. Em 10 horas de trabalho, isso representa R$ 13,50 por hora. Você sabia quanto estava sobrando?</p><p className="mt-3 text-sm text-slate-500">Valores ilustrativos. Ajuste a simulação acima para o seu dia.</p></div>
+          <div><p className="text-xs font-bold uppercase tracking-widest text-emerald-700">Veja o resultado na prática</p><h2 id="example-title" className="mt-3 text-3xl font-black">Seu faturamento é só o começo da conta.</h2><p className="mt-4 leading-7 text-slate-600">Neste exemplo, R$ 280 viram R$ 135 depois dos custos. Em 10 horas de trabalho, isso representa R$ 13,50 por hora. Você sabia quanto estava sobrando?</p><p className="mt-3 text-sm text-slate-500">Valores ilustrativos. Experimente outros valores na demonstração interativa.</p></div>
           <div className="rounded-3xl border border-emerald-200 bg-emerald-50 p-6 sm:p-8">
             <p className="text-xs font-bold uppercase tracking-widest text-emerald-800">Exemplo de balanço diário</p>
             <dl className="mt-5 space-y-3 text-sm">
