@@ -88,7 +88,7 @@ try {
  ok(safeAuthPath('/redefinir-senha',origin)==='/redefinir-senha','recovery redirect preserved');
  ok(trustedAppOrigin('https://evil.test/auth/callback')===origin,'unknown callback host not trusted');
  await db.exec('create role service_role');
- for (const file of ['20261213230000_painel_corridas','20261214120000_editar_corrida_aberta','20261215010000_access_controls']) {
+ for (const file of ['20261213230000_painel_corridas','20261214120000_editar_corrida_aberta','20261215010000_access_controls','20261215013000_scope_factor_update']) {
    await db.exec(readFileSync(new URL('../supabase/migrations/'+file+'.sql',import.meta.url),'utf8'));
  }
  const scalar=async(sql,params=[])=>Object.values((await db.query(sql,params)).rows[0]??{})[0];
@@ -104,6 +104,8 @@ try {
  await rejected(()=>anon('select * from private.fatur_events'),'events restricted');
  await rejected(()=>anon('select private.fatur_setup()'),'enrollment restricted');
  ok(await scalar("select private.fatur_code(convert_to('12345678901234567890','UTF8'),1)")==='287082','RFC 6238 59 seconds');
+ const factorBody=await scalar("select prosrc from pg_proc where oid='private.fatur_match(text,boolean)'::regprocedure");
+ ok(/update private[.]fatur_factor[^;]*where singleton=f[.]singleton/i.test(factorBody),'factor update scoped for PostgREST safe updates');
  const seed=await scalar('select private.fatur_setup()');
  ok(/^[A-Z2-7]{32}$/.test(seed),'base32 enrollment');
  const code=()=>scalar("select private.fatur_code(seed,floor(extract(epoch from clock_timestamp())/30)::bigint) from private.fatur_factor");
