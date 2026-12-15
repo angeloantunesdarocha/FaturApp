@@ -7,7 +7,7 @@ import { allowBurst } from "@/lib/access-limit";
 
 const protection = {
   "Cache-Control": "private, no-store",
-  "Referrer-Policy": "no-referrer",
+  "Referrer-Policy": "same-origin",
   "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   "Content-Type": "text/html; charset=utf-8",
 };
